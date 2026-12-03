@@ -1,12 +1,14 @@
 // ききとりチャレンジ 山登り（練習の道のり）  作成：KENTA SHINKAWA
 //
 // 1回（10問）を最後まで終えるごとに、正解数・コース・やり方に関係なく「1歩」進みます。
-// 3コース共通で1本の道。低い山から順に登り、富士山に登頂したら2周目として天保山から再開します。
+// 3コース共通で1本の道。低い山から順に登り、富士山（日本の山）のあとは世界の山へ。
+// エベレストに登頂したら2周目として天保山から再開します。
 // ここにはデータと計算だけを置きます（画面の部品は置かない。node でテストできる純粋関数）。
 
-const m = (id, name, kana, height, area, steps) => Object.freeze({ id, name, kana, height, area, steps });
+const m = (id, name, kana, height, area, steps, region = 'japan') => Object.freeze({ id, name, kana, height, area, steps, region });
+const w = (id, name, kana, height, area, steps) => m(id, name, kana, height, area, steps, 'world');
 
-/** 山の一覧（低い順）。steps は登頂までに必要な歩数（＝練習の回数）。 */
+/** 山の一覧（低い順）。steps は登頂までに必要な歩数（＝練習の回数）。region は 'japan'（日本の山）か 'world'（世界の山）。 */
 export const MOUNTAINS = Object.freeze([
   m('tempozan', '天保山', 'てんぽうざん', 4.5, '大阪', 1),
   m('chausuyama', '茶臼山', 'ちゃうすやま', 26, '大阪', 2),
@@ -25,9 +27,18 @@ export const MOUNTAINS = Object.freeze([
   m('hakusan', '白山', 'はくさん', 2702, '石川・岐阜', 9),
   m('tateyama', '立山', 'たてやま', 3015, '富山', 10),
   m('fuji', '富士山', 'ふじさん', 3776, '静岡・山梨', 10),
+  w('yushan', '玉山', 'ぎょくさん', 3952, '台湾', 8),
+  w('kinabalu', 'キナバル山', '', 4095, 'マレーシア', 8),
+  w('matterhorn', 'マッターホルン', '', 4478, 'スイス・イタリア', 8),
+  w('montblanc', 'モンブラン', '', 4806, 'フランス・イタリア', 8),
+  w('kilimanjaro', 'キリマンジャロ', '', 5895, 'タンザニア', 10),
+  w('denali', 'デナリ', '', 6190, 'アメリカ', 10),
+  w('aconcagua', 'アコンカグア', '', 6961, 'アルゼンチン', 10),
+  w('k2', 'K2', 'ケーツー', 8611, 'パキスタン・中国', 12),
+  w('everest', 'エベレスト', '', 8849, 'ネパール・中国', 12),
 ]);
 
-/** 1周（天保山〜富士山）に必要な歩数。 */
+/** 1周（天保山〜エベレスト）に必要な歩数。 */
 export const STEPS_PER_LAP = MOUNTAINS.reduce((sum, x) => sum + x.steps, 0);
 
 /** 節目として一言そえる通算回数。 */
@@ -70,14 +81,15 @@ export function journeyState(totalSteps) {
 
 /**
  * 1歩進む前と後をくらべて、その回に登頂した山を返す（登頂していなければ null）。
- * @returns {null | { mountain:object, mountainIndex:number, lapCompleted:boolean }}
+ * @returns {null | { mountain:object, mountainIndex:number, lapCompleted:boolean, next:object }}
  */
 export function summitBetween(before, after) {
   if (!before || !after || after.summitsTotal <= before.summitsTotal) return null;
   return {
     mountain: before.mountain,
     mountainIndex: before.mountainIndex,
-    lapCompleted: after.lap > before.lap,
+    lapCompleted: after.lap > before.lap, // エベレストに登頂して、次の周へ進んだ
+    next: after.mountain,
   };
 }
 

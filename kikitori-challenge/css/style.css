@@ -300,6 +300,142 @@ img { -webkit-user-drag: none; user-select: none; pointer-events: none; max-widt
 .result .btns { display: grid; gap: 0.9rem; width: 100%; max-width: 26rem; }
 .confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
 
+/* ---- 山登り（山の絵・ホームのカード・結果の表示・山の記録） ---- */
+.mt-pic { display: block; line-height: 0; }
+.mt, .btn svg.mt { display: block; width: 100%; height: auto; overflow: visible; }
+.mt-body { fill: #e9edf4; }
+.mt-snow { fill: #fff; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.mt-outline, .mt-ground, .mt-deco { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.mt-deco { stroke-width: 2; }
+.mt-trail { fill: none; stroke: var(--ink-soft); stroke-linecap: round; stroke-linejoin: round; }
+.mt-walked { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.mt-start { fill: var(--ink); }
+.mt-dot { stroke: var(--ink); }
+.mt-dot.is-todo { fill: #fff; }
+.mt-dot.is-done { fill: var(--ink); }
+.mt-flag-pole { fill: none; stroke: var(--ink); stroke-linecap: round; }
+.mt-flag-cloth { stroke: var(--accent); stroke-linejoin: round; fill: #fff; }
+.mt-flag.is-up .mt-flag-cloth { fill: var(--accent); }
+.mt-here { fill: var(--accent); stroke: #fff; stroke-width: 1.6; }
+.mt-climber-halo { fill: #fff; stroke: #fff; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.mt-climber-line { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mt-climber-head { fill: var(--accent); }
+/* 1歩すすむ動き（約1秒）。動きを減らす設定のときは、進んだあとの絵だけを出す */
+.mt-move { animation: mt-walk 1s 0.5s ease-in-out both; }
+.mt-new-seg { stroke-dasharray: 1; animation: mt-draw 1s 0.5s ease-in-out both; }
+.mt-new-dot { animation: mt-fill 0.3s 1.4s ease-out both; }
+.mt-new-flag .mt-flag-cloth { animation: mt-flag 0.4s 1.5s ease-out both; transform-box: fill-box; transform-origin: left center; }
+@keyframes mt-walk { from { transform: translate(var(--dx), var(--dy)); } to { transform: translate(0, 0); } }
+@keyframes mt-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes mt-fill { from { fill: #fff; } to { fill: var(--ink); } }
+@keyframes mt-flag { from { fill: #fff; transform: scaleX(0.2); } to { fill: var(--accent); transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mt-move, .mt-new-seg, .mt-new-dot, .mt-new-flag .mt-flag-cloth { animation: none; }
+}
+
+.mt-name { font-weight: 700; white-space: nowrap; }
+.mt-height { font-weight: 600; white-space: nowrap; }
+
+.journey-card {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center;
+  gap: 0.2rem 0.7rem; padding: 0.55rem 0.8rem 0.6rem; text-align: left; font-weight: 600;
+  border-width: 0.12rem; border-color: var(--line-strong); line-height: 1.35;
+}
+.journey-card .jc-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.1rem; font-size: min(1.1rem, 5.2vw); }
+.journey-card .jc-label { font-size: 0.85em; color: var(--ink-soft); white-space: nowrap; }
+.journey-card .mt-height { font-size: 0.85em; }
+.journey-card .jc-station { margin-left: 0.3rem; font-size: 0.85em; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.journey-card .jc-text { display: grid; gap: 0.25rem; min-width: 0; }
+.journey-card .jc-left { font-size: min(1.05rem, 5vw); font-weight: 700; }
+.journey-card .jc-left b { font-size: 1.5em; color: var(--accent); line-height: 1; padding: 0 0.05em; }
+.journey-card .jc-total { font-size: min(0.8rem, 3.9vw); color: var(--ink-soft); }
+.journey-card .jc-more { font-size: min(0.8rem, 3.9vw); display: inline-flex; align-items: center; gap: 0.1rem; white-space: nowrap; text-decoration: underline; text-underline-offset: 0.2em; }
+.journey-card .jc-more svg { width: 1em; height: 1em; }
+@media (min-width: 800px) and (min-height: 500px) {
+  .journey-card { grid-template-columns: 11.5rem minmax(0, 1fr); grid-template-rows: auto 1fr; width: 100%; max-width: 36rem; margin: 0 auto; padding: 0.6rem 1.4rem; gap: 0.1rem 1.6rem; }
+  .journey-card .mt-pic { grid-row: 1 / span 2; }
+  .journey-card .jc-head { grid-column: 2; align-self: end; }
+  .journey-card .jc-text { align-self: start; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0.1rem 1.2rem; }
+  .journey-card .jc-left { grid-column: 1 / -1; }
+  .journey-card .jc-left br { display: none; }
+  .screen--home { gap: 1.2rem; padding-top: 1rem; }
+  .screen--home .course-list--home .course-btn { min-height: 9.5rem; }
+}
+/* 縦長のスマホ: 山のカードと3つのコースが、スクロールなしで入るように少しつめる */
+@media (max-width: 799px) {
+  .screen--home { gap: 0.8rem; }
+  .screen--home .home-title { padding: 0; }
+  .screen--home .course-btn { min-height: max(98px, 5.1rem); }
+  .screen--home .home-foot { padding-top: 0; }
+}
+
+.journey-panel {
+  width: 100%; max-width: 26rem; background: var(--surface); border: 0.12rem solid var(--line);
+  border-radius: var(--radius); padding: 0.7rem 0.9rem 0.8rem; display: grid; gap: 0.25rem; justify-items: center;
+}
+.journey-panel .mt-pic { width: min(100%, 19rem); }
+.journey-panel p span { display: inline-block; }
+.jp-name { font-size: min(1.05rem, 5vw); }
+.jp-step { font-size: min(1.25rem, 5.8vw); font-weight: 700; }
+.jp-step b { color: var(--accent); font-size: 1.25em; }
+.jp-left { font-size: min(1.1rem, 5.2vw); font-weight: 700; }
+.jp-left b { color: var(--accent); font-size: 1.3em; padding: 0 0.05em; line-height: 1; }
+.jp-summit { font-size: min(1.9rem, 8.4vw); font-weight: 700; color: var(--accent); line-height: 1.3; }
+.jp-summit .lead-in, .result h1 .lead-in { font-size: 0.7em; }
+.result h1 span { display: inline-block; }
+.jp-congrats { font-size: min(1.3rem, 6vw); font-weight: 700; }
+.jp-next { font-size: min(1.15rem, 5.4vw); font-weight: 700; }
+.jp-next b { color: var(--accent); font-size: 1.15em; }
+.jp-mile { font-size: min(0.95rem, 4.6vw); font-weight: 600; color: var(--ink); background: var(--accent-soft); border: 0.08rem solid #e6c4a4; border-radius: 2rem; padding: 0.15rem 0.9rem; margin-top: 0.2rem; }
+.result--summit h1 { font-size: min(2.3rem, 9.5vw); color: var(--accent); }
+.result--summit .jp-congrats, .result--up .next-level { margin-top: -0.7rem; }
+.journey-panel .jp-congrats { margin-top: 0; }
+/* 山の表示を足したぶん、結果の画面をつめる（文字が大きいときは、この画面だけ縦に送れる） */
+.result { gap: 1rem; }
+.result .score { font-size: min(1.3rem, 6vw); padding: 0.5rem 1.2rem; }
+.result .score b { font-size: 2.4rem; }
+.result .next-level { font-size: min(1.3rem, 6vw); }
+.result .next-level b { font-size: 1.3em; }
+.result .btns { gap: 0.7rem; }
+@media (min-width: 800px) and (min-height: 500px) {
+  .result .btns { grid-template-columns: 1fr 1fr; max-width: 34rem; }
+}
+@media (min-width: 800px) and (max-height: 820px) {
+  .result { gap: 0.7rem; padding-top: 0.6rem; padding-bottom: 0.6rem; }
+  .result .btn--big { min-height: 76px; }
+}
+
+.journey-stats { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 0.4rem; }
+.journey-stats p { background: var(--surface); border: 0.1rem solid var(--line); border-radius: 0.7rem; padding: 0.4rem 0.3rem; text-align: center; display: grid; }
+.journey-stats span { font-size: min(0.8rem, 3.8vw); color: var(--ink-soft); font-weight: 600; }
+.journey-stats b { font-size: min(1.15rem, 5vw); white-space: nowrap; }
+.journey-note { font-size: min(0.9rem, 4.4vw); color: var(--ink-soft); }
+.journey-h { font-size: 1.15rem; border-bottom: 0.14rem solid var(--ink); padding-bottom: 0.2rem; margin-top: 0.4rem; }
+.journey-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.jr {
+  background: var(--surface); border: 0.08rem solid var(--line); border-radius: 0.7rem;
+  padding: 0.45rem 0.7rem; display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: 0.1rem 0.7rem; align-items: center;
+}
+.jr-main { display: grid; min-width: 0; }
+.jr-name { font-weight: 700; font-size: min(1.15rem, 5.2vw); }
+.jr-name small { font-size: 0.6em; font-weight: 500; color: var(--ink-soft); margin-left: 0.5em; white-space: nowrap; }
+.jr-info { font-size: min(0.85rem, 4vw); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.jr-status { display: grid; justify-items: end; gap: 0.1rem; font-weight: 700; font-size: min(0.9rem, 4.2vw); white-space: nowrap; }
+.jr-done { color: var(--ink); }
+.jr-now { color: var(--accent); }
+.jr--now { border: 0.16rem solid var(--accent); background: var(--accent-soft); }
+.jr--done { border-color: var(--ink); }
+.jr--yet { background: transparent; border-style: dashed; }
+.jr--yet .mt-pic { opacity: 0.4; }
+.jr--yet .jr-name, .jr--yet .jr-info { color: var(--ink-soft); }
+@media (max-width: 420px) {
+  .jr { grid-template-columns: 3.2rem minmax(0, 1fr); }
+  .jr-status { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+  .jr-name small { display: inline-block; margin-left: 0; margin-right: 0.2em; }
+  .jr-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; }
+  .jr-status:empty { display: none; }
+}
+
 /* ---- 設定 ---- */
 .field { background: var(--surface); border: 0.1rem solid var(--line); border-radius: var(--radius); padding: 0.9rem; display: grid; gap: 0.7rem; }
 .field h2 { font-size: 1.1rem; }

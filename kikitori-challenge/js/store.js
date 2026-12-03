@@ -225,8 +225,7 @@ export function recordSession(courseId, mode, results, now = new Date()) {
   const correct = list.filter((r) => r === true).length;
   if (total === 0) {
     // 1問もやっていないときは記録もレベル変更もしない
-    const same = journeyState(state.journey.totalSteps);
-    return { correct: 0, total: 0, rate: 0, change: 'stay', oldLength, newLength: oldLength, atMax: oldLength >= course.maxLen, journey: { before: same, after: same } };
+    return { correct: 0, total: 0, rate: 0, change: 'stay', oldLength, newLength: oldLength, atMax: oldLength >= course.maxLen };
   }
 
   // 小数の誤差を避けるため整数で比べる（8割以上 / 7割未満）

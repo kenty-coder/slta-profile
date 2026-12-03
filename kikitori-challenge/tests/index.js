@@ -5,3 +5,4 @@
 import('./store.test.mjs');
 import('./questions.test.mjs');
 import('./access.test.mjs');
+import('./journey.test.mjs');

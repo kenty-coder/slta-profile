@@ -1,14 +1,17 @@
 // ききとりチャレンジ 画面の動き  作成：KENTA SHINKAWA
 // 1ページの中で画面（ホーム → やり方 → 課題 → 結果、設定、記録）を切り替えます。
-// 記録は store.js、出題は questions.js、音は audio.js、用紙は print.js、合言葉の確認は access.js が担当。
+// 記録は store.js、出題は questions.js、音は audio.js、用紙は print.js、合言葉の確認は access.js、
+// 山登り（練習の道のり）の計算は journey.js、山の絵は mountain.js が担当。
 
-import { SESSION_LENGTH, COURSES, WORDS, SENTENCE_PARTS, PRAISES, LEVELUP_PHRASE, allAudioItems } from './data.js';
+import { SESSION_LENGTH, COURSES, WORDS, SENTENCE_PARTS, PRAISES, LEVELUP_PHRASE, SUMMIT_PHRASE, allAudioItems } from './data.js';
 import * as store from './store.js';
 import { generateSession } from './questions.js';
 import * as audio from './audio.js';
 import { printSheet } from './print.js';
 import { launchConfetti, stopConfetti } from './confetti.js';
 import * as access from './access.js';
+import { MOUNTAINS, journeyState, summitBetween, milestoneAt, summitCounts, heightText } from './journey.js';
+import { mountainSvg } from './mountain.js';
 
 const APP_VERSION = '1.0.0';
 const AUTHOR = 'KENTA SHINKAWA';
@@ -121,8 +124,120 @@ function showHome() {
     h('div', { class: 'topbar' }, h('span', { class: 'spacer' }),
       btn([icon('gear'), '設定'], showSettings, 'btn--quiet')),
     h('div', { class: 'home-title' }, h('h1', {}, 'ききとりチャレンジ'), h('p', {}, '聞いて おぼえる 練習です')),
+    journeyCard(),
     list,
     h('div', { class: 'home-foot' }, btn('記録を見る', () => showHistory('words'), 'btn--quiet btn--small'))));
+}
+
+// ---------- 山登り（練習の道のり） ----------
+// 1回終えるごとに1歩。結果のよしあしに関係なく、やれば必ず前に進む。
+const isFuji = (mt) => mt.id === 'fuji';
+const mountainPic = (mt, opt) => h('span', { class: 'mt-pic', html: mountainSvg(mt, opt) });
+// 「生駒山（642m）」: 名前と標高の間でだけ折り返す
+const mountainName = (mt, extra = '') => [h('b', { class: 'mt-name' }, mt.name), h('span', { class: 'mt-height' }, `（${heightText(mt)}${extra}）`)];
+
+function readJourney() {
+  let j = { totalSteps: 0, days: [] };
+  try { j = store.getJourney(); } catch (e) { console.error(e); }
+  return { ...j, state: journeyState(j.totalSteps) };
+}
+
+function totalsText(j) {
+  return `通算 ${j.days.length}日・${j.totalSteps}回`;
+}
+
+// ホームのカード（押すと「山の記録」へ）
+function journeyCard() {
+  const j = readJourney();
+  const s = j.state;
+  const mt = s.mountain;
+  const station = isFuji(mt) && s.stepInMountain > 0 ? h('span', { class: 'jc-station' }, `${s.stepInMountain}合目`) : null;
+  return h('button', { type: 'button', class: 'btn journey-card', onclick: showJourney, 'aria-label': `山登り。いま ${mt.name}。あと${s.stepsLeft}回で山頂です。${totalsText(j)}。山の記録を見る` },
+    h('span', { class: 'jc-head' }, h('span', { class: 'jc-label' }, s.lap > 1 ? `${s.lap}周目　いま：` : 'いま：'), mountainName(mt), station),
+    mountainPic(mt, { step: s.stepInMountain, steps: s.stepsNeeded, scale: s.stepsNeeded >= 8 ? 1.25 : 1.55 }), // 小さく出すので印を大きめに（点の多い山は控えめに）
+    h('span', { class: 'jc-text' },
+      h('span', { class: 'jc-left' }, 'あと ', h('b', {}, String(s.stepsLeft)), '回で', h('br'), '山頂です'),
+      h('span', { class: 'jc-total' }, totalsText(j)),
+      h('span', { class: 'jc-more' }, '山の記録 ', icon('next'))));
+}
+
+// 結果画面に出す山の表示。レベルが上がった回も、そうでない回も、まったく同じものを出す。
+function journeyPanel(jr, { summitTitle }) {
+  const { before, after } = jr;
+  const top = summitBetween(before, after);
+  const mt = before.mountain;
+  const reached = before.stepInMountain + 1;
+  const lines = [];
+  if (top) {
+    if (summitTitle) {
+      lines.push(h('p', { class: 'jp-summit' }, summitHeading(top)));
+      lines.push(h('p', { class: 'jp-congrats' }, 'おめでとうございます'));
+    }
+    lines.push(nextLine(top, after));
+  } else {
+    lines.push(h('p', { class: 'jp-step' }, h('b', {}, '1歩'), ' すすみました。'));
+    lines.push(h('p', { class: 'jp-left' },
+      isFuji(mt) ? [h('span', {}, `いま ${reached}合目です。`), ' '] : null,
+      h('span', {}, '山頂まで あと ', h('b', {}, String(after.stepsLeft)), '回です')));
+  }
+  const mile = milestoneAt(after.totalSteps);
+  if (mile) lines.push(h('p', { class: 'jp-mile' }, `通算 ${mile}回 達成です`));
+  return h('div', { class: `journey-panel${top ? ' journey-panel--summit' : ''}` },
+    top ? null : h('p', { class: 'jp-name' }, mountainName(mt)),
+    mountainPic(mt, { step: reached, steps: before.stepsNeeded, advance: true }),
+    lines);
+}
+
+// 「生駒山 登頂！」（言葉の途中で折り返さない）
+function summitHeading(top) {
+  const mt = top.mountain;
+  const lead = isFuji(mt) ? '日本一の山' : top.lapCompleted ? '世界一の山' : '';
+  return [lead ? h('span', { class: 'lead-in' }, lead) : null, ' ', h('span', {}, mt.name), ' ', h('span', {}, '登頂！')];
+}
+
+function nextLine(top, after) {
+  const next = after.mountain;
+  if (top.lapCompleted) return h('p', { class: 'jp-next' }, h('b', {}, `${after.lap}周目`), 'が はじまります');
+  if (isFuji(top.mountain)) {
+    return h('p', { class: 'jp-next' }, h('span', {}, '次は 世界の山へ。'), ' ',
+      h('span', {}, h('b', {}, next.name), `（${heightText(next)}・${next.area}）です`));
+  }
+  return h('p', { class: 'jp-next' }, '次は ', h('span', {}, h('b', {}, next.name), `（${heightText(next)}）です`));
+}
+
+// 山の記録（ホームのカードから）
+function showJourney() {
+  const j = readJourney();
+  const s = j.state;
+  const counts = summitCounts(j.totalSteps);
+  const worldOpen = counts.some((c, i) => MOUNTAINS[i].region === 'world' && (c > 0 || i === s.mountainIndex));
+  const row = (mt, i) => {
+    const now = i === s.mountainIndex;
+    const done = counts[i] > 0;
+    const status = [];
+    if (now) status.push(h('span', { class: 'jr-now' }, `登山中（${s.stepInMountain}／${s.stepsNeeded}）`));
+    if (done) status.push(h('span', { class: 'jr-done' }, counts[i] > 1 ? `登頂 ${counts[i]}回` : '登頂'));
+    return h('li', { class: `jr${now ? ' jr--now' : ''}${done ? ' jr--done' : ''}${!now && !done ? ' jr--yet' : ''}` },
+      mountainPic(mt, { mini: true, flag: done, scale: 2.4 }),
+      h('span', { class: 'jr-main' },
+        h('span', { class: 'jr-name' }, mt.name, mt.kana ? h('small', {}, mt.kana) : null),
+        h('span', { class: 'jr-info' }, `${heightText(mt)}・${mt.area}`)),
+      h('span', { class: 'jr-status' }, status));
+  };
+  const group = (region) => h('ol', { class: 'journey-list' }, MOUNTAINS.map((mt, i) => (mt.region === region ? row(mt, i) : null)));
+  go(h('section', { class: 'screen' },
+    h('div', { class: 'topbar' }, btn([icon('back'), 'もどる'], showHome, 'btn--quiet'), h('h1', {}, '山の記録')),
+    h('div', { class: 'journey-stats' },
+      h('p', {}, h('span', {}, '通算'), h('b', {}, `${j.days.length}日・${j.totalSteps}回`)),
+      h('p', {}, h('span', {}, '登った山'), h('b', {}, `${s.lap > 1 ? 'のべ ' : ''}${s.summitsTotal}座`)),
+      h('p', {}, h('span', {}, 'いま'), h('b', {}, `${s.lap}周目`))),
+    h('p', { class: 'journey-note' }, '1回の練習を 最後まで終えるごとに、1歩 すすみます。'),
+    h('h2', { class: 'journey-h' }, '日本の山'),
+    group('japan'),
+    h('h2', { class: 'journey-h' }, '世界の山'),
+    worldOpen ? null : h('p', { class: 'journey-note' }, '富士山のあとに 世界の山が まっています。'),
+    group('world'),
+    h('div', { class: 'home-foot' }, btn('もどる', showHome, 'btn--big'))));
 }
 
 // ---------- やり方を選ぶ ----------
@@ -405,22 +520,32 @@ function finishSession() {
     r = { correct, total: s.results.length, change: 'stay', oldLength: s.length, newLength: s.length };
   }
   const up = r.change === 'up'; // 'down' は 'stay' と全く同じ見た目にする（下がったことは出さない）
+  const jr = r.journey && r.journey.after.totalSteps > r.journey.before.totalSteps ? r.journey : null; // 記録できた回だけ山を進める
+  const top = jr ? summitBetween(jr.before, jr.after) : null; // この回に登頂した山
   const again = () => startSession(s.courseId, s.mode);
-  const screen = h('section', { class: `screen result${up ? ' result--up' : ''}` },
-    h('h1', {}, up ? LEVELUP_PHRASE.text : 'おつかれさまでした'),
+  // 見出し: レベルアップ ＞ 登頂 ＞ ふつう。レベルアップと登頂が重なった回は、登頂の文言を山の表示の中に大きく出す
+  const title = up ? LEVELUP_PHRASE.text : top ? summitHeading(top) : 'おつかれさまでした';
+  const screen = h('section', { class: `screen result${up ? ' result--up' : ''}${top ? ' result--summit' : ''}` },
+    h('h1', {}, title),
+    top && !up ? h('p', { class: 'jp-congrats' }, 'おめでとうございます') : null,
     h('p', { class: 'score' }, `${r.total}問中`, h('b', {}, String(r.correct)), '問 正解'),
     up ? h('p', { class: 'next-level' }, '次は ', h('b', {}, unitText(s.courseId, r.newLength)), ' に挑戦です') : null,
+    jr ? journeyPanel(jr, { summitTitle: up }) : null,
     h('div', { class: 'btns' },
       btn('もう一度やる', again, 'btn--primary btn--big'),
       btn('ホームへ', showHome, 'btn--big')));
   go(screen);
   const token = screenToken;
-  if (up) {
-    launchConfetti({ duration: 6500 });
+  if (up || top) {
+    // お祝いは1回にまとめる（紙吹雪・ファンファーレは重ねない）。声は レベルアップ → 登頂 の順に続けて
+    launchConfetti({ duration: top && top.lapCompleted ? 10000 : 6500 });
     play('fanfare');
-    setTimeout(() => {
-      if (token !== screenToken) return;
-      try { Promise.resolve(audio.playPhrase(LEVELUP_PHRASE)).catch(() => {}); } catch (e) { /* 無視 */ }
+    setTimeout(async () => {
+      for (const p of [up ? LEVELUP_PHRASE : null, top ? SUMMIT_PHRASE : null]) {
+        if (!p) continue;
+        if (token !== screenToken) return;
+        try { await audio.playPhrase(p); } catch (e) { /* 無視 */ }
+      }
     }, 1300);
   } else {
     play('done');
