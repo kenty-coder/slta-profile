@@ -14,7 +14,7 @@ const NETWORK_TIMEOUT_MS = 5000;
 const CORE = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/print.css',
-  'js/app.js', 'js/data.js', 'js/store.js', 'js/questions.js', 'js/audio.js', 'js/print.js', 'js/confetti.js', 'js/access.js',
+  'js/app.js', 'js/data.js', 'js/store.js', 'js/questions.js', 'js/audio.js', 'js/print.js', 'js/confetti.js', 'js/access.js', 'js/journey.js', 'js/mountain.js',
   'img/icon.svg', 'img/icon-192.png',
 ];
 

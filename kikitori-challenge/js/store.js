@@ -6,8 +6,11 @@
 //   {
 //     schemaVersion: 1,
 //     settings: { fontSize, rate, gapMs, sfxVolume },
-//     courses: { words: { length, history: [...] }, digits: {...}, sentences: {...} }
+//     courses: { words: { length, history: [...] }, digits: {...}, sentences: {...} },
+//     journey: { totalSteps, days: ['2026-12-03', ...] }   ← 山登り（journey.js）。通算の回数と、練習した日
 //   }
+// journey は後から足した項目です。無い（以前の版の）データは、読み込むときに
+// これまでの履歴の件数と日付から作ります（版の番号は上げず、「足りない項目を補う」方式のまま）。
 // アプリを更新しても記録が消えないように、読み込むたびに
 //   ・知らない項目はそのまま残す
 //   ・足りない項目、おかしな値は既定値で補う
@@ -15,6 +18,7 @@
 // では、そのページを開いている間だけメモリに覚えます。
 
 import { COURSES } from './data.js';
+import { journeyState, cleanSteps, cleanDays, localDateKey } from './journey.js';
 
 export const STORAGE_KEY = 'kikitori-challenge';
 export const SCHEMA_VERSION = 1;
@@ -121,6 +125,23 @@ function normalizeCourse(raw, course) {
   return { ...src, length: normalizeLength(src.length, course), history };
 }
 
+// 山登りの記録。無ければ、これまでの履歴（全コース）から作る
+function normalizeJourney(raw, courses) {
+  if (isObject(raw)) {
+    return { ...raw, totalSteps: cleanSteps(raw.totalSteps), days: cleanDays(raw.days) };
+  }
+  let totalSteps = 0;
+  const days = [];
+  for (const id of Object.keys(COURSES)) {
+    for (const e of courses[id].history) {
+      totalSteps++;
+      const time = Date.parse(e.date);
+      if (Number.isFinite(time) && time > 0) days.push(localDateKey(new Date(time))); // 「日付なし」は数えない
+    }
+  }
+  return { totalSteps, days: cleanDays(days) };
+}
+
 function normalize(raw) {
   const src = isObject(raw) ? raw : {};
   const srcCourses = isObject(src.courses) ? src.courses : {};
@@ -133,6 +154,7 @@ function normalize(raw) {
     schemaVersion: Math.max(version, SCHEMA_VERSION),
     settings: normalizeSettings(src.settings),
     courses,
+    journey: normalizeJourney(src.journey, courses),
   };
 }
 
@@ -184,7 +206,7 @@ export function getLength(courseId) {
 }
 
 /**
- * 1回分（10問）の結果を記録し、次のレベルを決める。
+ * 1回分（10問）の結果を記録し、次のレベルを決める。山登りも1歩進める（戻り値の journey に前後の位置）。
  * 正答率8割以上で +1、7割未満で -1、その間はそのまま。上限・下限では止まる。
  * ポインティングと訓練用紙は同じレベルを共有する。
  * @param {string} courseId 'words' | 'digits' | 'sentences'
@@ -203,7 +225,8 @@ export function recordSession(courseId, mode, results, now = new Date()) {
   const correct = list.filter((r) => r === true).length;
   if (total === 0) {
     // 1問もやっていないときは記録もレベル変更もしない
-    return { correct: 0, total: 0, rate: 0, change: 'stay', oldLength, newLength: oldLength, atMax: oldLength >= course.maxLen };
+    const same = journeyState(state.journey.totalSteps);
+    return { correct: 0, total: 0, rate: 0, change: 'stay', oldLength, newLength: oldLength, atMax: oldLength >= course.maxLen, journey: { before: same, after: same } };
   }
 
   // 小数の誤差を避けるため整数で比べる（8割以上 / 7割未満）
@@ -222,9 +245,15 @@ export function recordSession(courseId, mode, results, now = new Date()) {
     total,
   });
   entry.history.length = Math.min(entry.history.length, HISTORY_LIMIT);
+
+  // 山登り: 結果に関係なく、最後まで終えた1回につき1歩進む
+  const before = journeyState(state.journey.totalSteps);
+  state.journey.totalSteps = before.totalSteps + 1;
+  state.journey.days = cleanDays([...state.journey.days, localDateKey(date)]);
+  const after = journeyState(state.journey.totalSteps);
   save(state);
 
-  return { correct, total, rate: correct / total, change, oldLength, newLength, atMax: newLength >= course.maxLen };
+  return { correct, total, rate: correct / total, change, oldLength, newLength, atMax: newLength >= course.maxLen, journey: { before, after } };
 }
 
 /** 練習の履歴（新しい順）。コースごとに別々。 */
@@ -233,7 +262,13 @@ export function getHistory(courseId) {
   return load().courses[courseId].history.map(({ date, mode, length, correct, total }) => ({ date, mode, length, correct, total }));
 }
 
-/** 記録と設定をすべて消して、最初の状態に戻す。 */
+/** 山登りの記録。{ totalSteps: 通算の回数, days: 練習した日（'YYYY-MM-DD'、古い順・重複なし） } */
+export function getJourney() {
+  const { totalSteps, days } = load().journey;
+  return { totalSteps, days: [...days] };
+}
+
+/** 記録と設定をすべて消して、最初の状態に戻す（山登りの記録も消える）。 */
 export function resetAll() {
   memory = null;
   const b = backend();

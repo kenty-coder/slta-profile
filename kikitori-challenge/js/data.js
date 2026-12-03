@@ -122,6 +122,7 @@ export const PRAISES = [
   phrase('iikanji', 'いい感じです！'),
 ];
 export const LEVELUP_PHRASE = phrase('levelup', 'レベルアップ！バッチリです！');
+export const SUMMIT_PHRASE = phrase('summit', '登頂、おめでとうございます！'); // 山登りで山頂に着いたとき
 
 // 音声ファイルを作るべき全項目（重複なし）: [{ audio, say }]
 export function allAudioItems() {
@@ -130,7 +131,7 @@ export function allAudioItems() {
   const usedObj = new Set(p.verbs.flatMap((v) => v.objects));
   const list = [
     ...WORDS, ...DIGITS, ...p.times, ...p.subjects, ...p.partners, ...p.places,
-    ...p.objects.filter((o) => usedObj.has(o.id)), ...p.verbs, ...PRAISES, LEVELUP_PHRASE,
+    ...p.objects.filter((o) => usedObj.has(o.id)), ...p.verbs, ...PRAISES, LEVELUP_PHRASE, SUMMIT_PHRASE,
   ];
   return list.map(({ audio, say }) => ({ audio, say }));
 }

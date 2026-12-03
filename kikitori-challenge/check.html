@@ -25,11 +25,11 @@
 <div class="bar"><button id="all">上から順に全部聞く</button><button id="stop">止める</button></div>
 <main id="list"></main>
 <script type="module">
-import { WORDS, DIGITS, SENTENCE_PARTS as P, PRAISES, LEVELUP_PHRASE } from './js/data.js';
+import { WORDS, DIGITS, SENTENCE_PARTS as P, PRAISES, LEVELUP_PHRASE, SUMMIT_PHRASE } from './js/data.js';
 const used = new Set(P.verbs.flatMap((v) => v.objects));
 const groups = [
   ['単語（50）', WORDS], ['数字（9）', DIGITS], ['文章：いつ', P.times], ['文章：だれが', P.subjects], ['文章：だれと', P.partners],
-  ['文章：どこで', P.places], ['文章：なにを', P.objects.filter((o) => used.has(o.id))], ['文章：どうする', P.verbs], ['ほめ言葉', [...PRAISES, LEVELUP_PHRASE]],
+  ['文章：どこで', P.places], ['文章：なにを', P.objects.filter((o) => used.has(o.id))], ['文章：どうする', P.verbs], ['ほめ言葉', [...PRAISES, LEVELUP_PHRASE, SUMMIT_PHRASE]],
 ];
 const audio = new Audio(); const all = []; let queue = null;
 const list = document.getElementById('list');
